@@ -7,8 +7,8 @@ from pathlib import Path
 from app.models import RecordItem, UploadedFileMeta
 from app.services.file_processor import process_uploaded_file
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-SAMPLE_DIR = REPO_ROOT / "sample_data"
+APP_SAMPLE_DIR = Path(__file__).resolve().parent.parent / "sample_data"
+REPO_SAMPLE_DIR = Path(__file__).resolve().parent.parent.parent.parent / "sample_data"
 
 SAMPLE_FILENAMES = [
     "sample_journal_2026.md",
@@ -18,13 +18,20 @@ SAMPLE_FILENAMES = [
 ]
 
 
+def _resolve_sample_dir() -> Path:
+    if APP_SAMPLE_DIR.exists():
+        return APP_SAMPLE_DIR
+    return REPO_SAMPLE_DIR
+
+
 def load_fictional_sample_dataset() -> tuple[list[UploadedFileMeta], list[RecordItem]]:
     """Load and parse all fictional 2026 sample files using the real Pandas pipeline."""
+    sample_dir = _resolve_sample_dir()
     files: list[UploadedFileMeta] = []
     records: list[RecordItem] = []
 
     for idx, fname in enumerate(SAMPLE_FILENAMES, start=1):
-        fpath = SAMPLE_DIR / fname
+        fpath = sample_dir / fname
         if not fpath.exists():
             raise FileNotFoundError(f"Missing sample dataset file: {fpath}")
         raw_bytes = fpath.read_bytes()
