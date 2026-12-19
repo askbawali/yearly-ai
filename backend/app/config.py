@@ -39,7 +39,8 @@ class Settings:
 
     @property
     def data_dir(self) -> Path:
-        path = Path(os.getenv("YEARLY_DATA_DIR", str(BASE_DIR / "data")))
+        default_dir = "/tmp/yearly_data" if os.getenv("VERCEL") else str(BASE_DIR / "data")
+        path = Path(os.getenv("YEARLY_DATA_DIR", default_dir))
         path.mkdir(parents=True, exist_ok=True)
         return path
 
