@@ -1,9 +1,10 @@
-"""Official Google GenAI SDK wrapper with strict structured JSON validation and error handling."""
+"""Official Google GenAI SDK wrapper with structured JSON validation, fallback, and error handling."""
 
 from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Type, TypeVar
 
 from google import genai
@@ -14,6 +15,12 @@ from pydantic import BaseModel, ValidationError
 from app.config import settings
 
 T = TypeVar("T", bound=BaseModel)
+
+FALLBACK_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash",
+]
 
 
 class GeminiServiceError(Exception):
@@ -42,6 +49,23 @@ def _extract_json_payload(raw_text: str) -> str:
     return text
 
 
+def _candidate_models() -> list[str]:
+    primary = settings.gemini_model
+    models = [primary]
+    for m in FALLBACK_MODELS:
+        if m not in models:
+            models.append(m)
+    return models
+
+
+def _is_retryable_api_error(exc: genai_errors.APIError) -> bool:
+    status = getattr(exc, "code", None)
+    msg = str(exc).lower()
+    return status in (404, 429, 500, 502, 503, 504) or any(
+        token in msg for token in ("unavailable", "high demand", "quota", "rate", "not_found", "overloaded")
+    )
+
+
 def generate_structured_json(
     *,
     system_instruction: str,
@@ -49,7 +73,7 @@ def generate_structured_json(
     response_schema: Type[T],
     temperature: float = 0.2,
 ) -> T:
-    """Call Google Gemini via official google-genai SDK and validate structured JSON output."""
+    """Call Google Gemini via official google-genai SDK with automatic transient fallback & JSON validation."""
     if not is_gemini_configured():
         raise GeminiServiceError(
             code="MISSING_API_KEY",
@@ -69,15 +93,43 @@ def generate_structured_json(
         response_schema=response_schema,
     )
 
-    try:
-        response = client.models.generate_content(
-            model=settings.gemini_model,
-            contents=user_prompt,
-            config=config,
-        )
-    except genai_errors.APIError as exc:
-        status = getattr(exc, "code", None) or 502
-        msg = str(exc)
+    models = _candidate_models()
+    response = None
+    last_api_error: genai_errors.APIError | None = None
+
+    for idx, model_name in enumerate(models):
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=user_prompt,
+                config=config,
+            )
+            last_api_error = None
+            break
+        except genai_errors.APIError as exc:
+            last_api_error = exc
+            if _is_retryable_api_error(exc) and idx < len(models) - 1:
+                time.sleep(0.6)
+                continue
+            break
+        except (ConnectionError, TimeoutError, OSError) as exc:
+            raise GeminiServiceError(
+                code="NETWORK_ERROR",
+                message=f"Network error while reaching Google Gemini API: {exc}",
+                recovery_action="Check internet connectivity and outbound HTTPS access, then retry.",
+                status_code=503,
+            ) from exc
+        except Exception as exc:
+            raise GeminiServiceError(
+                code="GEMINI_UNEXPECTED_ERROR",
+                message=f"Unexpected failure communicating with Gemini: {exc}",
+                recovery_action="Check backend logs and retry the operation.",
+                status_code=502,
+            ) from exc
+
+    if last_api_error is not None:
+        status = getattr(last_api_error, "code", None) or 502
+        msg = str(last_api_error)
         lower_msg = msg.lower()
         if status in (401, 403) or "api key" in lower_msg or "permission" in lower_msg:
             raise GeminiServiceError(
@@ -85,34 +137,20 @@ def generate_structured_json(
                 message=f"Gemini rejected the configured API key: {msg}",
                 recovery_action="Verify that GEMINI_API_KEY in backend/.env is valid and has Gemini API access enabled.",
                 status_code=401,
-            ) from exc
+            ) from last_api_error
         if status == 429 or "quota" in lower_msg or "rate" in lower_msg:
             raise GeminiServiceError(
                 code="GEMINI_RATE_LIMIT",
-                message="Gemini API rate limit or quota exceeded.",
+                message="Gemini API rate limit or quota exceeded across available models.",
                 recovery_action="Wait a moment and retry, or check your Google AI Studio quota limits.",
                 status_code=429,
-            ) from exc
+            ) from last_api_error
         raise GeminiServiceError(
             code="GEMINI_API_ERROR",
             message=f"Gemini API returned an error: {msg}",
-            recovery_action="Retry the request or verify GEMINI_MODEL in backend/.env.",
+            recovery_action="Wait a few seconds for demand spikes to clear and click Retry.",
             status_code=502,
-        ) from exc
-    except (ConnectionError, TimeoutError, OSError) as exc:
-        raise GeminiServiceError(
-            code="NETWORK_ERROR",
-            message=f"Network error while reaching Google Gemini API: {exc}",
-            recovery_action="Check internet connectivity and outbound HTTPS access, then retry.",
-            status_code=503,
-        ) from exc
-    except Exception as exc:
-        raise GeminiServiceError(
-            code="GEMINI_UNEXPECTED_ERROR",
-            message=f"Unexpected failure communicating with Gemini: {exc}",
-            recovery_action="Check backend logs and retry the operation.",
-            status_code=502,
-        ) from exc
+        ) from last_api_error
 
     raw_text = getattr(response, "text", None)
     if not raw_text or not str(raw_text).strip():

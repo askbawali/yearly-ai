@@ -330,3 +330,41 @@ def test_invalid_ai_json_handled_gracefully(monkeypatch):
         res = client.post("/api/chat", json={"question": "Test?", "year": 2026}, headers=headers)
         assert res.status_code == 502
         assert res.json()["code"] == "INVALID_AI_JSON"
+
+
+def test_gemini_503_falls_back_to_next_model(monkeypatch):
+    from google.genai import errors as genai_errors
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-fake-key-for-mocked-sdk")
+    client = TestClient(app)
+    headers = _auth_headers(client)
+    client.post("/api/sample/load", headers=headers)
+
+    calls = {"count": 0}
+
+    def flaky_generate(*, model, contents, config):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise genai_errors.APIError(503, {"error": {"code": 503, "message": "high demand", "status": "UNAVAILABLE"}})
+        return SimpleNamespace(
+            text=json.dumps(
+                {
+                    "answer": "Recovered on fallback model.",
+                    "insights": [],
+                    "supporting_sources": [],
+                    "supporting_excerpts_or_calculations": [],
+                    "confidence": "medium",
+                    "evidence_limitations": "Sample data.",
+                    "suggested_followups": [],
+                }
+            )
+        )
+
+    with patch("app.services.gemini_client.genai.Client") as mock_client_cls, patch(
+        "app.services.gemini_client.time.sleep"
+    ):
+        mock_client_cls.return_value.models.generate_content.side_effect = flaky_generate
+        res = client.post("/api/chat", json={"question": "Fallback?", "year": 2026}, headers=headers)
+        assert res.status_code == 200
+        assert res.json()["answer"] == "Recovered on fallback model."
+        assert calls["count"] == 2
