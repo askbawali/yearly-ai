@@ -1,0 +1,286 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { ApiClientError, apiClient } from '../api/client';
+import type {
+  ApiErrorPayload,
+  ChatMessage,
+  FullAnalysisBundle,
+  FuturePlanResult,
+  ShareableReportResult,
+  WorkspaceState,
+} from '../types';
+
+interface YearlyContextValue {
+  workspace: WorkspaceState | null;
+  loading: boolean;
+  busyAction: string | null;
+  error: ApiErrorPayload | null;
+  chatMessages: ChatMessage[];
+  setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
+  clearError: () => void;
+  refreshWorkspace: (year?: number) => Promise<void>;
+  selectYear: (year: number) => Promise<void>;
+  loadSampleData: () => Promise<void>;
+  clearWorkspace: () => Promise<void>;
+  deleteFile: (fileId: string) => Promise<void>;
+  toggleFilePrivacy: (fileId: string, isPrivate: boolean) => Promise<void>;
+  toggleRecordPrivacy: (recordId: string, isPrivate: boolean) => Promise<void>;
+  runAnalysis: (force?: boolean) => Promise<FullAnalysisBundle | null>;
+  generatePlan: (force?: boolean) => Promise<FuturePlanResult | null>;
+  togglePlanProgress: (
+    itemType: 'goal' | 'milestone' | 'habit' | 'stop_doing',
+    itemId: string,
+    completed: boolean
+  ) => Promise<void>;
+  generateReport: (force?: boolean) => Promise<ShareableReportResult | null>;
+  applyWorkspace: (ws: WorkspaceState) => void;
+}
+
+const YearlyContext = createContext<YearlyContextValue | undefined>(undefined);
+
+export function YearlyProvider({ children }: { children: React.ReactNode }) {
+  const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [error, setError] = useState<ApiErrorPayload | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+
+  const handleErr = useCallback((err: unknown) => {
+    if (err instanceof ApiClientError) {
+      setError(err.payload);
+    } else {
+      setError({
+        code: 'UNEXPECTED_ERROR',
+        message: err instanceof Error ? err.message : 'An unexpected error occurred.',
+      });
+    }
+  }, []);
+
+  const refreshWorkspace = useCallback(
+    async (year?: number) => {
+      try {
+        setError(null);
+        const ws = await apiClient.getWorkspace(year);
+        setWorkspace(ws);
+      } catch (err) {
+        handleErr(err);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [handleErr]
+  );
+
+  useEffect(() => {
+    refreshWorkspace();
+  }, [refreshWorkspace]);
+
+  const applyWorkspace = useCallback((ws: WorkspaceState) => {
+    setWorkspace(ws);
+  }, []);
+
+  const selectYear = useCallback(
+    async (year: number) => {
+      setBusyAction('year');
+      try {
+        setError(null);
+        const ws = await apiClient.setSelectedYear(year);
+        setWorkspace(ws);
+      } catch (err) {
+        handleErr(err);
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [handleErr]
+  );
+
+  const loadSampleData = useCallback(async () => {
+    setBusyAction('sample');
+    try {
+      setError(null);
+      const ws = await apiClient.loadSampleData();
+      setWorkspace(ws);
+      setChatMessages([]);
+    } catch (err) {
+      handleErr(err);
+    } finally {
+      setBusyAction(null);
+    }
+  }, [handleErr]);
+
+  const clearWorkspace = useCallback(async () => {
+    setBusyAction('clear');
+    try {
+      setError(null);
+      const ws = await apiClient.clearWorkspace();
+      setWorkspace(ws);
+      setChatMessages([]);
+    } catch (err) {
+      handleErr(err);
+    } finally {
+      setBusyAction(null);
+    }
+  }, [handleErr]);
+
+  const deleteFile = useCallback(
+    async (fileId: string) => {
+      setBusyAction('delete');
+      try {
+        setError(null);
+        const ws = await apiClient.deleteFile(fileId);
+        setWorkspace(ws);
+      } catch (err) {
+        handleErr(err);
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [handleErr]
+  );
+
+  const toggleFilePrivacy = useCallback(
+    async (fileId: string, isPrivate: boolean) => {
+      setBusyAction('privacy');
+      try {
+        setError(null);
+        const ws = await apiClient.toggleFilePrivacy(fileId, isPrivate);
+        setWorkspace(ws);
+      } catch (err) {
+        handleErr(err);
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [handleErr]
+  );
+
+  const toggleRecordPrivacy = useCallback(
+    async (recordId: string, isPrivate: boolean) => {
+      setBusyAction('privacy');
+      try {
+        setError(null);
+        const ws = await apiClient.toggleRecordPrivacy(recordId, isPrivate);
+        setWorkspace(ws);
+      } catch (err) {
+        handleErr(err);
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [handleErr]
+  );
+
+  const runAnalysis = useCallback(
+    async (force = false): Promise<FullAnalysisBundle | null> => {
+      if (!workspace) return null;
+      setBusyAction('analysis');
+      try {
+        setError(null);
+        const bundle = await apiClient.runFullAnalysis(workspace.selected_year, force);
+        setWorkspace((prev) => (prev ? { ...prev, cached_analysis: bundle } : prev));
+        return bundle;
+      } catch (err) {
+        handleErr(err);
+        return null;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [workspace, handleErr]
+  );
+
+  const generatePlan = useCallback(
+    async (force = false): Promise<FuturePlanResult | null> => {
+      if (!workspace) return null;
+      setBusyAction('planning');
+      try {
+        setError(null);
+        const plan = await apiClient.generateFuturePlan(workspace.selected_year, force);
+        setWorkspace((prev) => (prev ? { ...prev, cached_plan: plan } : prev));
+        return plan;
+      } catch (err) {
+        handleErr(err);
+        return null;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [workspace, handleErr]
+  );
+
+  const togglePlanProgress = useCallback(
+    async (
+      itemType: 'goal' | 'milestone' | 'habit' | 'stop_doing',
+      itemId: string,
+      completed: boolean
+    ) => {
+      if (!workspace) return;
+      try {
+        setError(null);
+        const plan = await apiClient.togglePlanProgress(
+          workspace.selected_year,
+          itemType,
+          itemId,
+          completed
+        );
+        setWorkspace((prev) => (prev ? { ...prev, cached_plan: plan } : prev));
+      } catch (err) {
+        handleErr(err);
+      }
+    },
+    [workspace, handleErr]
+  );
+
+  const generateReport = useCallback(
+    async (force = false): Promise<ShareableReportResult | null> => {
+      if (!workspace) return null;
+      setBusyAction('report');
+      try {
+        setError(null);
+        const report = await apiClient.generateReport(workspace.selected_year, force);
+        setWorkspace((prev) => (prev ? { ...prev, cached_report: report } : prev));
+        return report;
+      } catch (err) {
+        handleErr(err);
+        return null;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [workspace, handleErr]
+  );
+
+  return (
+    <YearlyContext.Provider
+      value={{
+        workspace,
+        loading,
+        busyAction,
+        error,
+        chatMessages,
+        setChatMessages,
+        clearError: () => setError(null),
+        refreshWorkspace,
+        selectYear,
+        loadSampleData,
+        clearWorkspace,
+        deleteFile,
+        toggleFilePrivacy,
+        toggleRecordPrivacy,
+        runAnalysis,
+        generatePlan,
+        togglePlanProgress,
+        generateReport,
+        applyWorkspace,
+      }}
+    >
+      {children}
+    </YearlyContext.Provider>
+  );
+}
+
+export function useYearly(): YearlyContextValue {
+  const ctx = useContext(YearlyContext);
+  if (!ctx) throw new Error('useYearly must be used inside YearlyProvider');
+  return ctx;
+}

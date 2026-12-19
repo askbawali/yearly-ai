@@ -1,0 +1,193 @@
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  BarChart3,
+  Calendar,
+  Compass,
+  FileText,
+  Lock,
+  MessageSquare,
+  Sparkles,
+} from 'lucide-react';
+import { useYearly } from '../context/YearlyContext';
+
+const FEATURES = [
+  {
+    icon: BarChart3,
+    title: 'Pandas Data Intelligence',
+    description:
+      'Upload CSV, JSON, TXT, or Markdown logs. Every record keeps its exact source file and row/line reference—nothing is silently discarded.',
+  },
+  {
+    icon: Sparkles,
+    title: 'Evidence-Backed Gemini Reasoning',
+    description:
+      'Eight dedicated Gemini services surface achievements, turning points, and blind spots with confidence levels and verbatim citations.',
+  },
+  {
+    icon: Calendar,
+    title: '12-Month Pattern Analytics',
+    description:
+      'Interactive Recharts timelines distinguish missing months from zero activity so you never mistake gaps for inactivity.',
+  },
+  {
+    icon: MessageSquare,
+    title: 'Interactive AI Analyst Chat',
+    description:
+      'Ask open-ended questions, verify supporting records, challenge conclusions, and re-run reasoning with conversation context.',
+  },
+  {
+    icon: Compass,
+    title: 'Grounded Next-Year Planning',
+    description:
+      'Turn observed patterns into 5 priorities, measurable goals, 12 monthly milestones, habits, and stop-doing commitments.',
+  },
+  {
+    icon: Lock,
+    title: 'Privacy-First & Shareable PDF',
+    description:
+      'Mark sensitive files or individual notes private so they are strictly excluded before AI prompts or PDF report generation.',
+  },
+];
+
+export function LandingPage() {
+  const navigate = useNavigate();
+  const { loadSampleData, busyAction } = useYearly();
+
+  const handleExploreDemo = async () => {
+    await loadSampleData();
+    navigate('/dashboard');
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-[#111827]">
+      {/* Top Navbar */}
+      <header className="bg-white border-b border-[#E2E8F0]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#2563EB] text-white flex items-center justify-center">
+              <BarChart3 className="w-4 h-4" />
+            </div>
+            <span className="font-bold text-base tracking-tight">YEARLY</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link
+              to="/dashboard"
+              className="text-sm font-medium text-[#64748B] hover:text-[#111827] px-3 py-1.5"
+            >
+              Dashboard
+            </Link>
+            <Link
+              to="/upload"
+              className="text-sm font-medium px-4 py-2 rounded-xl bg-[#2563EB] text-white hover:bg-blue-700 transition-colors"
+            >
+              Get Started
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Hero Section */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-16 pb-14 sm:pt-24 sm:pb-20">
+        <div className="max-w-3xl space-y-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#E2E8F0] text-xs font-medium text-[#64748B]">
+            <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" />
+            <span>Powered by Google Gemini & Pandas</span>
+          </div>
+
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-[#111827] leading-[1.12]">
+            YEARLY — <span className="text-[#2563EB]">Your Year, Decoded.</span>
+          </h1>
+
+          <p className="text-lg text-[#64748B] leading-relaxed">
+            Transform a year of scattered journals, calendar exports, milestones, and CSV metrics
+            into rigorous, evidence-backed insights, interactive monthly visualisations, and a
+            concrete action plan for next year.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3.5 pt-2">
+            <button
+              type="button"
+              disabled={busyAction === 'sample'}
+              onClick={handleExploreDemo}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#2563EB] text-white text-sm font-semibold hover:bg-blue-700 transition-colors shadow-xs disabled:opacity-60"
+            >
+              <Sparkles className="w-4 h-4" />
+              {busyAction === 'sample' ? 'Loading Demo...' : 'Explore Live Sample Demo'}
+            </button>
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white border border-[#E2E8F0] text-[#111827] text-sm font-semibold hover:bg-slate-50 transition-colors"
+            >
+              <span>Open Dashboard</span>
+              <ArrowRight className="w-4 h-4 text-[#64748B]" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Capabilities Grid */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-8 pb-16">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {FEATURES.map(({ icon: Icon, title, description }) => (
+            <div key={title} className="card-surface card-hover p-6 space-y-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#2563EB] flex items-center justify-center">
+                <Icon className="w-5 h-5" />
+              </div>
+              <h2 className="text-base font-semibold text-[#111827]">{title}</h2>
+              <p className="text-sm text-[#64748B] leading-relaxed">{description}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Workflow Strip */}
+      <section className="border-t border-[#E2E8F0] bg-white py-14">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 space-y-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-bold text-[#111827]">From raw records to next-year clarity</h2>
+              <p className="text-sm text-[#64748B] mt-1">
+                Zero fabricated metrics. Complete source traceability. Strict privacy exclusions.
+              </p>
+            </div>
+            <Link
+              to="/report"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#2563EB] hover:underline"
+            >
+              <FileText className="w-4 h-4" />
+              Preview Shareable Report
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="p-5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+              <span className="text-xs font-semibold text-[#2563EB]">STEP 1 — INGEST & VERIFY</span>
+              <h3 className="font-semibold text-[#111827]">Upload or load sample data</h3>
+              <p className="text-sm text-[#64748B]">
+                Pandas validates columns, extracts dates, flags unparseable rows, and preserves
+                every record ID.
+              </p>
+            </div>
+            <div className="p-5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+              <span className="text-xs font-semibold text-[#2563EB]">STEP 2 — PROTECT & ANALYZE</span>
+              <h3 className="font-semibold text-[#111827]">Exclude private notes, decode patterns</h3>
+              <p className="text-sm text-[#64748B]">
+                Mark private files or entries before Gemini synthesizes achievements, turning
+                points, and challenges.
+              </p>
+            </div>
+            <div className="p-5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+              <span className="text-xs font-semibold text-[#2563EB]">STEP 3 — PLAN & EXPORT</span>
+              <h3 className="font-semibold text-[#111827]">Build next year & export PDF</h3>
+              <p className="text-sm text-[#64748B]">
+                Chat with your evidence, track next-year milestones, and export a clean print-ready
+                PDF report.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

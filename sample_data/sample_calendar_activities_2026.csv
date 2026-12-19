@@ -1,0 +1,26 @@
+date,activity,category,hours,energy_score,notes
+2026-01-08,Deep Work Architecture Sprint,career,14.5,8,Fictional sample: Designed Northstar schema
+2026-01-22,Winter 10K Training Block,health,6.0,8,Fictional sample: 3 outdoor runs + mobility
+2026-02-05,Prototype & Leadership Review,career,16.0,7,Fictional sample: High output before leadership signoff
+2026-02-22,Legacy Migration Catch-up,challenge,18.5,5,Fictional sample: Weekend debugging due to scope creep
+2026-03-10,Beta Launch Preparation,career,15.0,8,Fictional sample: Load testing and rollout checklist
+2026-03-27,Spring Half-Marathon Race Day,health,4.5,9,Fictional sample: Ran 1h54m PR
+2026-04-14,Mentorship & PR Reviews,career,9.0,8,Fictional sample: Afternoon review batching worked well
+2026-04-25,Deep Work Morning Experiment,learning,11.0,9,Fictional sample: Zero meetings before 11am
+2026-05-12,Northstar GA Launch Week,career,22.0,6,Fictional sample: Intense launch support and onboarding
+2026-05-28,Post-Launch Recovery & Pruning,health,5.5,7,Fictional sample: Canceled 3 recurring meetings
+2026-06-11,Staff Promotion Calibration,career,8.0,9,Fictional sample: Career milestone celebration
+2026-06-24,Offline Camping Reset,health,12.0,10,Fictional sample: 5 days completely offline
+2026-07-14,Automated Regression Suite,career,13.5,8,Fictional sample: Cut verification from 4h to 22m
+2026-07-28,Remote Travel Workweek,challenge,10.0,6,Fictional sample: Felt disconnected without team whiteboarding
+2026-08-12,Latency Incident War Room,challenge,26.0,4,Fictional sample: Late nights; skipped workouts
+2026-08-23,Burnout Reset & Boundary Setup,challenge,7.0,5,Fictional sample: Set 6:30pm hard shutdown
+2026-09-09,Morning Run Routine Restart,health,6.5,8,Fictional sample: 3x weekly runs restored energy
+2026-09-25,DevSummit Talk Prep & Delivery,career,14.0,9,Fictional sample: Strong audience engagement
+2026-10-15,Onboarding Checklist Launch,career,15.0,9,Fictional sample: Conversion 14% -> 21%
+2026-10-28,Spanish & Reading Habit,learning,7.5,8,Fictional sample: Steady evening study
+2026-11-12,Q4 Reliability Audit,career,12.5,8,Fictional sample: Removed 40% flaky CI jobs
+2026-11-26,Thanksgiving Unplugged Break,health,8.0,9,Fictional sample: Zero work email for 4 days
+2026-12-08,Annual Engineering Retro,career,9.5,8,Fictional sample: Documented 2026 lessons
+2026-12-16,2027 Goal Architecture,learning,6.5,9,Fictional sample: Synthesized priorities for next year
+TBD-2026,Undated Side Project Brainstorm,learning,3.0,7,Fictional sample: Intentionally incomplete date to test parsing warnings

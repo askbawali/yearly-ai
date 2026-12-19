@@ -1,0 +1,97 @@
+{
+  "_notice": "FICTIONAL SAMPLE DATA — Created for YEARLY competition demo",
+  "year": 2026,
+  "milestones": [
+    {
+      "date": "2026-01-19",
+      "category": "health",
+      "title": "Completed First 10K Training Benchmark",
+      "outcome": "Finished 10K in 52 minutes, establishing baseline for spring half-marathon.",
+      "impact_score": 8
+    },
+    {
+      "date": "2026-02-09",
+      "category": "career",
+      "title": "Northstar Architecture Approved",
+      "outcome": "Unanimous engineering and product leadership sign-off for Q1/Q2 platform redesign.",
+      "impact_score": 9
+    },
+    {
+      "date": "2026-03-14",
+      "category": "achievement",
+      "title": "Northstar v1 Beta Shipped",
+      "outcome": "Deployed to 120 internal beta users with zero P1 incidents.",
+      "impact_score": 9
+    },
+    {
+      "date": "2026-03-27",
+      "category": "achievement",
+      "title": "Spring Half-Marathon Personal Best",
+      "outcome": "Finished 21.1 km in 1h 54m (6 minutes faster than previous best).",
+      "impact_score": 10
+    },
+    {
+      "date": "2026-04-08",
+      "category": "turning_point",
+      "title": "Protected Deep-Work Mornings",
+      "outcome": "Declined extra committee role to preserve 9am-11am focus blocks.",
+      "impact_score": 9
+    },
+    {
+      "date": "2026-05-12",
+      "category": "achievement",
+      "title": "Northstar GA Launch",
+      "outcome": "Reached 1,400 active workspaces within 10 days of general availability.",
+      "impact_score": 10
+    },
+    {
+      "date": "2026-06-11",
+      "category": "achievement",
+      "title": "Promoted to Staff Product Engineer",
+      "outcome": "Recognized for technical leadership and cross-functional execution on Northstar.",
+      "impact_score": 10
+    },
+    {
+      "date": "2026-07-14",
+      "category": "engineering",
+      "title": "CI Verification Time Reduced 90%",
+      "outcome": "Cut release verification from 240 minutes to 22 minutes via automated regression suite.",
+      "impact_score": 8
+    },
+    {
+      "date": "2026-08-18",
+      "category": "challenge",
+      "title": "Peak Traffic Latency Incident",
+      "outcome": "Resolved 10-day latency bottleneck, though extended hours triggered noticeable fatigue.",
+      "impact_score": 7
+    },
+    {
+      "date": "2026-09-25",
+      "category": "achievement",
+      "title": "DevSummit Austin Keynote Lightning Talk",
+      "outcome": "Presented streaming pipeline patterns to 350 engineers with 4.8/5 feedback rating.",
+      "impact_score": 9
+    },
+    {
+      "date": "2026-10-15",
+      "category": "achievement",
+      "title": "Onboarding Conversion Lifted +7 pts",
+      "outcome": "Interactive checklist raised trial-to-paid conversion from 14% to 21%.",
+      "impact_score": 9
+    },
+    {
+      "date": "2026-11-12",
+      "category": "engineering",
+      "title": "Q4 Reliability & Runbook Audit",
+      "outcome": "Eliminated 40% of flaky CI jobs and standardized 6 service runbooks.",
+      "impact_score": 8
+    },
+    {
+      "date": "2026-12-16",
+      "category": "learning",
+      "title": "2026 Reading Goal Completed (18/18)",
+      "outcome": "Finished all 18 planned technical and leadership books before year-end.",
+      "impact_score": 8
+    }
+  ]
+}
