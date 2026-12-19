@@ -6,6 +6,7 @@ import {
   Compass,
   FileText,
   LayoutDashboard,
+  LogOut,
   Menu,
   MessageSquare,
   Shield,
@@ -29,7 +30,7 @@ const NAV_ITEMS = [
 ];
 
 export function Layout() {
-  const { workspace, selectYear, error, clearError, loadSampleData } = useYearly();
+  const { authUser, logout, workspace, selectYear, error, clearError, loadSampleData } = useYearly();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const dashboard = workspace?.dashboard;
@@ -116,6 +117,19 @@ export function Layout() {
             <span className="text-[#111827] font-medium">
               {(dashboard?.private_files_count || 0) + (dashboard?.private_records_count || 0)} excluded
             </span>
+          </div>
+          <div className="pt-2 border-t border-[#E2E8F0] flex items-center justify-between text-xs">
+            <span className="text-[#64748B]">
+              Signed in as <strong className="text-[#111827]">{authUser}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={logout}
+              className="inline-flex items-center gap-1 font-medium text-[#64748B] hover:text-[#111827]"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sign Out
+            </button>
           </div>
         </div>
       </aside>

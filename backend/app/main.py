@@ -4,10 +4,17 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.auth import (
+    LoginRequest,
+    LoginResponse,
+    authenticate_user,
+    create_access_token,
+    require_auth,
+)
 from app.config import settings
 from app.models import (
     ChatRequest,
@@ -112,8 +119,27 @@ def health_check():
     }
 
 
+@app.post("/api/auth/login", response_model=LoginResponse)
+def login(body: LoginRequest):
+    if not authenticate_user(body.username, body.password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password. Use demo credentials: admin / admin.",
+        )
+    token = create_access_token(body.username.strip())
+    return LoginResponse(access_token=token, username=body.username.strip())
+
+
+@app.get("/api/auth/me")
+def get_current_user(username: str = Depends(require_auth)):
+    return {"username": username}
+
+
 @app.get("/api/workspace")
-def get_workspace(year: Optional[int] = Query(default=None)):
+def get_workspace(
+    year: Optional[int] = Query(default=None),
+    _user: str = Depends(require_auth),
+):
     if year is not None:
         store.selected_year = year
         store.save()
@@ -121,20 +147,23 @@ def get_workspace(year: Optional[int] = Query(default=None)):
 
 
 @app.post("/api/workspace/year")
-def set_selected_year(year: int = Query(..., ge=1990, le=2100)):
+def set_selected_year(
+    year: int = Query(..., ge=1990, le=2100),
+    _user: str = Depends(require_auth),
+):
     store.selected_year = year
     store.save()
     return _build_workspace_payload(year)
 
 
 @app.post("/api/workspace/clear")
-def clear_workspace():
+def clear_workspace(_user: str = Depends(require_auth)):
     store.clear_all()
     return _build_workspace_payload()
 
 
 @app.post("/api/sample/load")
-def load_sample_data():
+def load_sample_data(_user: str = Depends(require_auth)):
     files, records = load_fictional_sample_dataset()
     store.load_dataset(files=files, records=records, is_sample=True)
     return _build_workspace_payload()
@@ -144,6 +173,7 @@ def load_sample_data():
 async def upload_file(
     file: UploadFile = File(...),
     is_private: bool = Form(default=False),
+    _user: str = Depends(require_auth),
 ):
     raw_bytes = await file.read()
     meta, records = process_uploaded_file(
@@ -160,7 +190,7 @@ async def upload_file(
 
 
 @app.delete("/api/files/{file_id}")
-def delete_file(file_id: str):
+def delete_file(file_id: str, _user: str = Depends(require_auth)):
     removed = store.remove_file(file_id)
     if not removed:
         raise HTTPException(status_code=404, detail=f"File '{file_id}' not found.")
@@ -168,7 +198,11 @@ def delete_file(file_id: str):
 
 
 @app.patch("/api/privacy/files/{file_id}")
-def toggle_file_privacy(file_id: str, body: PrivacyToggleRequest):
+def toggle_file_privacy(
+    file_id: str,
+    body: PrivacyToggleRequest,
+    _user: str = Depends(require_auth),
+):
     updated = store.set_file_privacy(file_id, body.is_private)
     if not updated:
         raise HTTPException(status_code=404, detail=f"File '{file_id}' not found.")
@@ -176,7 +210,11 @@ def toggle_file_privacy(file_id: str, body: PrivacyToggleRequest):
 
 
 @app.patch("/api/privacy/records/{record_id}")
-def toggle_record_privacy(record_id: str, body: PrivacyToggleRequest):
+def toggle_record_privacy(
+    record_id: str,
+    body: PrivacyToggleRequest,
+    _user: str = Depends(require_auth),
+):
     updated = store.set_record_privacy(record_id, body.is_private)
     if not updated:
         raise HTTPException(status_code=404, detail=f"Record '{record_id}' not found.")
@@ -184,7 +222,11 @@ def toggle_record_privacy(record_id: str, body: PrivacyToggleRequest):
 
 
 @app.post("/api/analysis/run", response_model=FullAnalysisBundle)
-def run_analysis(year: Optional[int] = Query(default=None), force: bool = Query(default=False)):
+def run_analysis(
+    year: Optional[int] = Query(default=None),
+    force: bool = Query(default=False),
+    _user: str = Depends(require_auth),
+):
     target_year = year or store.selected_year
     year_key = str(target_year)
     if not force and year_key in store.cached_analyses:
@@ -202,7 +244,10 @@ def run_analysis(year: Optional[int] = Query(default=None), force: bool = Query(
 
 
 @app.post("/api/chat", response_model=ChatResponse)
-def chat_with_analyst(request: ChatRequest):
+def chat_with_analyst(
+    request: ChatRequest,
+    _user: str = Depends(require_auth),
+):
     return answer_chat_question(
         files=store.files,
         records=store.records,
@@ -212,7 +257,11 @@ def chat_with_analyst(request: ChatRequest):
 
 
 @app.post("/api/planning/generate", response_model=FuturePlanResult)
-def create_future_plan(year: Optional[int] = Query(default=None), force: bool = Query(default=False)):
+def create_future_plan(
+    year: Optional[int] = Query(default=None),
+    force: bool = Query(default=False),
+    _user: str = Depends(require_auth),
+):
     target_year = year or store.selected_year
     year_key = str(target_year)
     if not force and year_key in store.cached_plans:
@@ -230,7 +279,11 @@ def create_future_plan(year: Optional[int] = Query(default=None), force: bool = 
 
 
 @app.patch("/api/planning/progress", response_model=FuturePlanResult)
-def update_plan_progress(body: PlanProgressToggleRequest, year: Optional[int] = Query(default=None)):
+def update_plan_progress(
+    body: PlanProgressToggleRequest,
+    year: Optional[int] = Query(default=None),
+    _user: str = Depends(require_auth),
+):
     target_year = year or store.selected_year
     year_key = str(target_year)
     plan = store.cached_plans.get(year_key)
@@ -259,7 +312,11 @@ def update_plan_progress(body: PlanProgressToggleRequest, year: Optional[int] = 
 
 
 @app.post("/api/report/generate", response_model=ShareableReportResult)
-def create_shareable_report(year: Optional[int] = Query(default=None), force: bool = Query(default=False)):
+def create_shareable_report(
+    year: Optional[int] = Query(default=None),
+    force: bool = Query(default=False),
+    _user: str = Depends(require_auth),
+):
     target_year = year or store.selected_year
     year_key = str(target_year)
     if not force and year_key in store.cached_reports:

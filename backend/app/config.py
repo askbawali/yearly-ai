@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import os
+import secrets
 from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
+
+_RUNTIME_FALLBACK_SECRET = secrets.token_hex(32)
 
 
 class Settings:
@@ -22,7 +25,7 @@ class Settings:
 
     @property
     def gemini_model(self) -> str:
-        return os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+        return os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 
     @property
     def cors_origins(self) -> list[str]:
@@ -43,6 +46,18 @@ class Settings:
     @property
     def allowed_extensions(self) -> set[str]:
         return {".csv", ".txt", ".json", ".md"}
+
+    @property
+    def login_username(self) -> str:
+        return os.getenv("APP_LOGIN_USER", "admin").strip() or "admin"
+
+    @property
+    def login_password(self) -> str:
+        return os.getenv("APP_LOGIN_PASS", "admin").strip() or "admin"
+
+    @property
+    def auth_secret(self) -> str:
+        return os.getenv("AUTH_SECRET", "").strip() or _RUNTIME_FALLBACK_SECRET
 
 
 settings = Settings()

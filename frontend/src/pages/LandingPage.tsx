@@ -52,9 +52,13 @@ const FEATURES = [
 
 export function LandingPage() {
   const navigate = useNavigate();
-  const { loadSampleData, busyAction } = useYearly();
+  const { authUser, loadSampleData, busyAction } = useYearly();
 
   const handleExploreDemo = async () => {
+    if (!authUser) {
+      navigate('/login', { state: { from: '/dashboard', loadSampleAfterLogin: true } });
+      return;
+    }
     await loadSampleData();
     navigate('/dashboard');
   };

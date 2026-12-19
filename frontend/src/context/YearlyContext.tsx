@@ -1,5 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { ApiClientError, apiClient } from '../api/client';
+import {
+  ApiClientError,
+  apiClient,
+  clearStoredToken,
+  getStoredToken,
+  setStoredToken,
+  setUnauthorizedHandler,
+} from '../api/client';
 import type {
   ApiErrorPayload,
   ChatMessage,
@@ -10,6 +17,8 @@ import type {
 } from '../types';
 
 interface YearlyContextValue {
+  authUser: string | null;
+  authChecked: boolean;
   workspace: WorkspaceState | null;
   loading: boolean;
   busyAction: string | null;
@@ -17,6 +26,8 @@ interface YearlyContextValue {
   chatMessages: ChatMessage[];
   setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   clearError: () => void;
+  login: (username: string, password: string) => Promise<boolean>;
+  logout: () => void;
   refreshWorkspace: (year?: number) => Promise<void>;
   selectYear: (year: number) => Promise<void>;
   loadSampleData: () => Promise<void>;
@@ -38,6 +49,8 @@ interface YearlyContextValue {
 const YearlyContext = createContext<YearlyContextValue | undefined>(undefined);
 
 export function YearlyProvider({ children }: { children: React.ReactNode }) {
+  const [authUser, setAuthUser] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -55,8 +68,28 @@ export function YearlyProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const logout = useCallback(() => {
+    clearStoredToken();
+    setAuthUser(null);
+    setWorkspace(null);
+    setChatMessages([]);
+    setError(null);
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setAuthUser(null);
+      setWorkspace(null);
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
   const refreshWorkspace = useCallback(
     async (year?: number) => {
+      if (!getStoredToken()) {
+        setLoading(false);
+        return;
+      }
       try {
         setError(null);
         const ws = await apiClient.getWorkspace(year);
@@ -71,8 +104,60 @@ export function YearlyProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    refreshWorkspace();
+    let active = true;
+    async function initAuth() {
+      const token = getStoredToken();
+      if (!token) {
+        if (active) {
+          setAuthUser(null);
+          setAuthChecked(true);
+          setLoading(false);
+        }
+        return;
+      }
+      try {
+        const me = await apiClient.getMe();
+        if (active) {
+          setAuthUser(me.username);
+          setAuthChecked(true);
+        }
+        await refreshWorkspace();
+      } catch {
+        clearStoredToken();
+        if (active) {
+          setAuthUser(null);
+          setAuthChecked(true);
+          setLoading(false);
+        }
+      }
+    }
+    initAuth();
+    return () => {
+      active = false;
+    };
   }, [refreshWorkspace]);
+
+  const login = useCallback(
+    async (username: string, password: string): Promise<boolean> => {
+      setBusyAction('login');
+      try {
+        setError(null);
+        const res = await apiClient.login(username, password);
+        setStoredToken(res.access_token);
+        setAuthUser(res.username);
+        setAuthChecked(true);
+        setLoading(true);
+        await refreshWorkspace();
+        return true;
+      } catch (err) {
+        handleErr(err);
+        return false;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [handleErr, refreshWorkspace]
+  );
 
   const applyWorkspace = useCallback((ws: WorkspaceState) => {
     setWorkspace(ws);
@@ -253,6 +338,8 @@ export function YearlyProvider({ children }: { children: React.ReactNode }) {
   return (
     <YearlyContext.Provider
       value={{
+        authUser,
+        authChecked,
         workspace,
         loading,
         busyAction,
@@ -260,6 +347,8 @@ export function YearlyProvider({ children }: { children: React.ReactNode }) {
         chatMessages,
         setChatMessages,
         clearError: () => setError(null),
+        login,
+        logout,
         refreshWorkspace,
         selectYear,
         loadSampleData,

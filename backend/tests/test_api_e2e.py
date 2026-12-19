@@ -1,4 +1,4 @@
-"""End-to-end FastAPI tests covering upload, sample data, privacy, missing key, and mocked Gemini flows."""
+"""End-to-end FastAPI tests covering auth, upload, sample data, privacy, missing key, and mocked Gemini flows."""
 
 from __future__ import annotations
 
@@ -19,7 +19,6 @@ def isolated_store(tmp_path, monkeypatch):
     temp_store = WorkspaceStore(state_file=tmp_path / "test_state.json")
     monkeypatch.setattr("app.main.store", temp_store)
     monkeypatch.setattr("app.storage.store", temp_store)
-    # Also ensure store reference inside main module is clean
     store.files = []
     store.records = []
     store.is_sample_mode = False
@@ -29,13 +28,38 @@ def isolated_store(tmp_path, monkeypatch):
     yield temp_store
 
 
+def _auth_headers(client: TestClient) -> dict[str, str]:
+    res = client.post("/api/auth/login", json={"username": "admin", "password": "admin"})
+    assert res.status_code == 200
+    token = res.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_auth_protection_and_login():
+    client = TestClient(app)
+
+    # Unauthenticated access is rejected
+    assert client.get("/api/workspace").status_code == 401
+
+    # Wrong password rejected
+    bad = client.post("/api/auth/login", json={"username": "admin", "password": "wrong"})
+    assert bad.status_code == 401
+
+    # Valid admin/admin login works
+    headers = _auth_headers(client)
+    me = client.get("/api/auth/me", headers=headers)
+    assert me.status_code == 200
+    assert me.json()["username"] == "admin"
+
+
 def test_health_and_empty_workspace():
     client = TestClient(app)
     res = client.get("/api/health")
     assert res.status_code == 200
     assert res.json()["status"] == "ok"
 
-    ws = client.get("/api/workspace")
+    headers = _auth_headers(client)
+    ws = client.get("/api/workspace", headers=headers)
     assert ws.status_code == 200
     data = ws.json()
     assert data["dashboard"]["uploaded_files_count"] == 0
@@ -45,15 +69,16 @@ def test_health_and_empty_workspace():
 def test_sample_data_and_missing_gemini_key_error(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     client = TestClient(app)
+    headers = _auth_headers(client)
 
-    res = client.post("/api/sample/load")
+    res = client.post("/api/sample/load", headers=headers)
     assert res.status_code == 200
     body = res.json()
     assert body["is_sample_mode"] is True
     assert len(body["dashboard"]["months_with_data"]) == 12
 
     # Attempting Gemini analysis without API key must return structured 503 error, never fake data
-    ai_res = client.post("/api/analysis/run?year=2026")
+    ai_res = client.post("/api/analysis/run?year=2026", headers=headers)
     assert ai_res.status_code == 503
     err = ai_res.json()
     assert err["code"] == "MISSING_API_KEY"
@@ -62,21 +87,22 @@ def test_sample_data_and_missing_gemini_key_error(monkeypatch):
 
 def test_upload_delete_and_privacy_toggle():
     client = TestClient(app)
+    headers = _auth_headers(client)
 
     files = {"file": ("notes_2026.csv", b"date,activity,hours\n2026-05-01,Shipped MVP,6\n", "text/csv")}
-    up = client.post("/api/files/upload", files=files, data={"is_private": "false"})
+    up = client.post("/api/files/upload", files=files, data={"is_private": "false"}, headers=headers)
     assert up.status_code == 200
     file_id = up.json()["uploaded_file"]["file_id"]
     assert up.json()["workspace"]["dashboard"]["total_recorded_activities"] == 1
 
     # Toggle private
-    priv = client.patch(f"/api/privacy/files/{file_id}", json={"is_private": True})
+    priv = client.patch(f"/api/privacy/files/{file_id}", json={"is_private": True}, headers=headers)
     assert priv.status_code == 200
     assert priv.json()["dashboard"]["private_files_count"] == 1
     assert priv.json()["dashboard"]["active_files_count"] == 0
 
     # Delete file
-    dele = client.delete(f"/api/files/{file_id}")
+    dele = client.delete(f"/api/files/{file_id}", headers=headers)
     assert dele.status_code == 200
     assert dele.json()["dashboard"]["uploaded_files_count"] == 0
 
@@ -84,7 +110,8 @@ def test_upload_delete_and_privacy_toggle():
 def test_gemini_full_pipeline_chat_planning_and_report_privacy(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-fake-key-for-mocked-sdk")
     client = TestClient(app)
-    client.post("/api/sample/load")
+    headers = _auth_headers(client)
+    client.post("/api/sample/load", headers=headers)
 
     captured_prompts: list[str] = []
 
@@ -253,7 +280,7 @@ def test_gemini_full_pipeline_chat_planning_and_report_privacy(monkeypatch):
         mock_client_cls.return_value.models.generate_content.side_effect = fake_generate_content
 
         # 1. Run full analysis
-        ana = client.post("/api/analysis/run?year=2026")
+        ana = client.post("/api/analysis/run?year=2026", headers=headers)
         assert ana.status_code == 200
         assert ana.json()["excluded_private_records"] >= 2
 
@@ -261,24 +288,26 @@ def test_gemini_full_pipeline_chat_planning_and_report_privacy(monkeypatch):
         chat = client.post(
             "/api/chat",
             json={"question": "Which months were most difficult?", "year": 2026, "history": []},
+            headers=headers,
         )
         assert chat.status_code == 200
         assert "August" in chat.json()["answer"]
 
         # 3. Future Plan + progress toggle
-        plan = client.post("/api/planning/generate?year=2026")
+        plan = client.post("/api/planning/generate?year=2026", headers=headers)
         assert plan.status_code == 200
         assert len(plan.json()["five_priorities"]) == 5
 
         prog = client.patch(
             "/api/planning/progress?year=2026",
             json={"item_type": "goal", "item_id": "g1", "completed": True},
+            headers=headers,
         )
         assert prog.status_code == 200
         assert prog.json()["measurable_goals"][0]["completed"] is True
 
         # 4. Shareable report
-        rep = client.post("/api/report/generate?year=2026")
+        rep = client.post("/api/report/generate?year=2026", headers=headers)
         assert rep.status_code == 200
         assert rep.json()["privacy_excluded_records_count"] >= 2
 
@@ -291,12 +320,13 @@ def test_gemini_full_pipeline_chat_planning_and_report_privacy(monkeypatch):
 def test_invalid_ai_json_handled_gracefully(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-fake-key-for-mocked-sdk")
     client = TestClient(app)
-    client.post("/api/sample/load")
+    headers = _auth_headers(client)
+    client.post("/api/sample/load", headers=headers)
 
     with patch("app.services.gemini_client.genai.Client") as mock_client_cls:
         mock_client_cls.return_value.models.generate_content.return_value = SimpleNamespace(
             text="{not-valid-json"
         )
-        res = client.post("/api/chat", json={"question": "Test?", "year": 2026})
+        res = client.post("/api/chat", json={"question": "Test?", "year": 2026}, headers=headers)
         assert res.status_code == 502
         assert res.json()["code"] == "INVALID_AI_JSON"

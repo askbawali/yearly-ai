@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 from datetime import datetime, timezone
 
@@ -222,16 +223,23 @@ def run_full_year_analysis(
     year: int,
     is_sample_mode: bool,
 ) -> FullAnalysisBundle:
-    """Execute Services 1-5 sequentially and assemble a complete analysis bundle."""
+    """Execute Services 1-5 concurrently and assemble a complete analysis bundle."""
     context_json, _, excl_files, excl_records = _build_evidence_context(
         files, records, year, is_sample_mode
     )
 
-    year_summary = generate_year_summary(context_json, year)
-    achievements = identify_achievements(context_json, year)
-    monthly_patterns = analyze_monthly_patterns(context_json, year)
-    turning_points = detect_turning_points(context_json, year)
-    challenges = analyze_challenges_and_blindspots(context_json, year)
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        f_summary = pool.submit(generate_year_summary, context_json, year)
+        f_achievements = pool.submit(identify_achievements, context_json, year)
+        f_monthly = pool.submit(analyze_monthly_patterns, context_json, year)
+        f_turning = pool.submit(detect_turning_points, context_json, year)
+        f_challenges = pool.submit(analyze_challenges_and_blindspots, context_json, year)
+
+        year_summary = f_summary.result()
+        achievements = f_achievements.result()
+        monthly_patterns = f_monthly.result()
+        turning_points = f_turning.result()
+        challenges = f_challenges.result()
 
     return FullAnalysisBundle(
         year=year,

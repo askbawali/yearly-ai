@@ -9,6 +9,31 @@ import type {
 } from '../types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const TOKEN_KEY = 'yearly_auth_token';
+
+export function getStoredToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredToken(token: string): void {
+  try {
+    localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // ignore storage quota failures
+  }
+}
+
+export function clearStoredToken(): void {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export class ApiClientError extends Error {
   public readonly payload: ApiErrorPayload;
@@ -21,17 +46,24 @@ export class ApiClientError extends Error {
   }
 }
 
+let unauthorizedHandler: (() => void) | null = null;
+export function setUnauthorizedHandler(fn: (() => void) | null): void {
+  unauthorizedHandler = fn;
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getStoredToken();
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...init,
       headers: {
         ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...init?.headers,
       },
     });
-  } catch (err) {
+  } catch {
     throw new ApiClientError(
       {
         code: 'NETWORK_ERROR',
@@ -53,6 +85,11 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     }
   }
 
+  if (response.status === 401) {
+    clearStoredToken();
+    unauthorizedHandler?.();
+  }
+
   if (!response.ok) {
     const errObj = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
     throw new ApiClientError(
@@ -69,6 +106,17 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const apiClient = {
+  login(username: string, password: string): Promise<{ access_token: string; username: string }> {
+    return requestJson<{ access_token: string; username: string }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  },
+
+  getMe(): Promise<{ username: string }> {
+    return requestJson<{ username: string }>('/api/auth/me');
+  },
+
   getWorkspace(year?: number): Promise<WorkspaceState> {
     const q = year ? `?year=${year}` : '';
     return requestJson<WorkspaceState>(`/api/workspace${q}`);
@@ -96,6 +144,10 @@ export const apiClient = {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `${API_BASE}/api/files/upload`);
+      const token = getStoredToken();
+      if (token) {
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      }
 
       xhr.upload.onprogress = (event) => {
         if (event.lengthComputable) {
@@ -106,6 +158,10 @@ export const apiClient = {
 
       xhr.onload = () => {
         onProgress(100);
+        if (xhr.status === 401) {
+          clearStoredToken();
+          unauthorizedHandler?.();
+        }
         try {
           const parsed = JSON.parse(xhr.responseText || '{}');
           if (xhr.status >= 200 && xhr.status < 300) {

@@ -6,6 +6,16 @@ It transforms journals, milestones, calendar exports, and tabular logs into **ev
 
 ---
 
+## Evaluator / Demo Login Credentials
+
+To sign in and access all protected workspace features:
+- **User ID**: `admin`
+- **Password**: `admin`
+
+*(Configurable via `APP_LOGIN_USER` and `APP_LOGIN_PASS` in `backend/.env`.)*
+
+---
+
 ## Key Features
 
 - **Structured Multi-Format Ingestion (Pandas)**: Supports `.csv`, `.txt`, `.json`, and `.md` up to 10 MB per file with column detection, date extraction, upload progress, preview tables, and transparent parsing limitation reporting (records are never silently discarded).
@@ -98,7 +108,9 @@ cp .env.example .env
 Edit `backend/.env` and set your real key (never commit `.env`):
 ```env
 GEMINI_API_KEY=your_real_gemini_api_key
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
+APP_LOGIN_USER=admin
+APP_LOGIN_PASS=admin
 ```
 
 Run the backend server:
