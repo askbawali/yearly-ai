@@ -11,8 +11,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertCircle, Calendar, FileText, Loader2 } from 'lucide-react';
+import { AlertCircle, Calendar, FileText } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
+import { LoadingState } from '../components/LoadingState';
 import { useYearly } from '../context/YearlyContext';
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -34,12 +35,7 @@ export function MonthlyInsightsPage() {
   }, [dashboard]);
 
   if (loading || !workspace || !dashboard) {
-    return (
-      <div className="flex items-center justify-center py-24 text-sm text-[#64748B] gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" />
-        <span>Loading monthly insights...</span>
-      </div>
-    );
+    return <LoadingState message="Loading monthly insights..." />;
   }
 
   if (dashboard.uploaded_files_count === 0) {
@@ -88,7 +84,11 @@ export function MonthlyInsightsPage() {
               </span>
             </div>
           </div>
-          <div className="h-64 w-full">
+          <div
+            className="h-64 w-full"
+            role="img"
+            aria-label={`Bar chart showing monthly recorded activity counts across January to December ${dashboard.selected_year}`}
+          >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
@@ -144,7 +144,11 @@ export function MonthlyInsightsPage() {
             <span className="text-xs text-[#64748B]">Gaps indicate missing month data</span>
           </div>
           {numericKeys[0] ? (
-            <div className="h-64 w-full">
+            <div
+              className="h-64 w-full"
+              role="img"
+              aria-label={`Line chart showing monthly ${numericKeys[0].replace(/_/g, ' ')} trend across ${dashboard.selected_year}`}
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData} margin={{ top: 8, right: 12, left: -10, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
@@ -196,7 +200,7 @@ export function MonthlyInsightsPage() {
               <div className="text-xs font-semibold">{SHORT_MONTHS[m.month - 1]}</div>
               <div
                 className={`text-[11px] mt-1 ${
-                  active ? 'text-blue-100' : m.has_data ? 'text-[#16A34A]' : 'text-[#64748B]'
+                  active ? 'text-blue-100' : m.has_data ? 'text-[#15803D]' : 'text-[#475569]'
                 }`}
               >
                 {m.has_data ? `${m.record_count} rec` : 'No data'}

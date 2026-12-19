@@ -113,8 +113,12 @@ export function UploadPage() {
       {localError && <ErrorBanner error={localError} onDismiss={() => setLocalError(null)} />}
 
       {successMsg && (
-        <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 flex items-center gap-2.5 text-sm text-[#16A34A]">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 flex items-center gap-2.5 text-sm text-[#15803D]"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="font-medium text-[#111827]">{successMsg}</span>
         </div>
       )}
@@ -199,61 +203,64 @@ export function UploadPage() {
               return (
                 <div
                   key={f.file_id}
-                  onClick={() => setSelectedFileId(f.file_id)}
-                  className={`card-surface p-4 cursor-pointer transition-colors space-y-2 ${
+                  className={`card-surface p-4 transition-colors space-y-2 ${
                     isSelected ? 'border-[#2563EB] ring-1 ring-[#2563EB]' : 'hover:border-slate-300'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <FileText className="w-4 h-4 text-[#2563EB] shrink-0" />
-                      <span className="text-sm font-semibold text-[#111827] truncate">
-                        {f.file_name}
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedFileId(f.file_id)}
+                    className="w-full text-left space-y-2 focus:outline-none focus:ring-2 focus:ring-[#2563EB] rounded-lg"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileText className="w-4 h-4 text-[#2563EB] shrink-0" aria-hidden="true" />
+                        <span className="text-sm font-semibold text-[#111827] truncate">
+                          {f.file_name}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-medium uppercase px-2 py-0.5 rounded bg-slate-100 text-[#475569]">
+                        {f.file_type}
                       </span>
                     </div>
-                    <span className="text-[11px] font-medium uppercase px-2 py-0.5 rounded bg-slate-100 text-[#64748B]">
-                      {f.file_type}
-                    </span>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
-                    <span>{f.total_records} records</span>
-                    <span>·</span>
-                    <span>{(f.size_bytes / 1024).toFixed(1)} KB</span>
-                    {f.is_sample && (
-                      <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#2563EB] font-medium">
-                        Sample
-                      </span>
-                    )}
-                    {f.is_private && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-50 text-[#F59E0B] font-medium">
-                        Private
-                      </span>
-                    )}
-                    {f.parsing_limitations.length > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-50 text-[#92400E] font-medium">
-                        {f.parsing_limitations.length} limitation
-                      </span>
-                    )}
-                  </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#475569]">
+                      <span>{f.total_records} records</span>
+                      <span>·</span>
+                      <span>{(f.size_bytes / 1024).toFixed(1)} KB</span>
+                      {f.is_sample && (
+                        <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#1D4ED8] font-medium">
+                          Sample
+                        </span>
+                      )}
+                      {f.is_private && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-50 text-[#92400E] font-medium">
+                          Private
+                        </span>
+                      )}
+                      {f.parsing_limitations.length > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-50 text-[#92400E] font-medium">
+                          {f.parsing_limitations.length} limitation
+                        </span>
+                      )}
+                    </div>
+                  </button>
 
-                  <div
-                    className="flex items-center justify-between pt-2 border-t border-[#E2E8F0]"
-                    onClick={(e) => e.stopPropagation()}
-                  >
+                  <div className="flex items-center justify-between pt-2 border-t border-[#E2E8F0]">
                     <button
                       type="button"
                       onClick={() => toggleFilePrivacy(f.file_id, !f.is_private)}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#475569] hover:text-[#111827]"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#475569] hover:text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#2563EB] rounded px-1"
                     >
                       {f.is_private ? (
                         <>
-                          <Unlock className="w-3.5 h-3.5 text-[#F59E0B]" />
+                          <Unlock className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
                           Make Public
                         </>
                       ) : (
                         <>
-                          <Lock className="w-3.5 h-3.5" />
+                          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                           Mark Private
                         </>
                       )}
@@ -261,9 +268,9 @@ export function UploadPage() {
                     <button
                       type="button"
                       onClick={() => deleteFile(f.file_id)}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-red-700 hover:text-red-800 focus:outline-none focus:ring-2 focus:ring-[#2563EB] rounded px-1"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       Remove
                     </button>
                   </div>

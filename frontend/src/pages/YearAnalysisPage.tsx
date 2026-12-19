@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Award, GitBranch, Loader2, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { InsightCard } from '../components/InsightCard';
+import { LoadingState } from '../components/LoadingState';
 import { useYearly } from '../context/YearlyContext';
 
 type AnalysisTab = 'summary' | 'achievements' | 'turning_points' | 'challenges' | 'patterns';
@@ -11,12 +12,7 @@ export function YearAnalysisPage() {
   const [tab, setTab] = useState<AnalysisTab>('summary');
 
   if (loading || !workspace) {
-    return (
-      <div className="flex items-center justify-center py-24 text-sm text-[#64748B] gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" />
-        <span>Loading analysis workspace...</span>
-      </div>
-    );
+    return <LoadingState message="Loading analysis workspace..." />;
   }
 
   if (workspace.dashboard.uploaded_files_count === 0) {

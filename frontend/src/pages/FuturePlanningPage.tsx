@@ -1,18 +1,14 @@
 import { CheckSquare, Compass, Loader2, RefreshCw, Sparkles, Square } from 'lucide-react';
 import { ConfidenceBadge } from '../components/InsightCard';
 import { EmptyState } from '../components/EmptyState';
+import { LoadingState } from '../components/LoadingState';
 import { useYearly } from '../context/YearlyContext';
 
 export function FuturePlanningPage() {
   const { workspace, loading, busyAction, generatePlan, togglePlanProgress } = useYearly();
 
   if (loading || !workspace) {
-    return (
-      <div className="flex items-center justify-center py-24 text-sm text-[#64748B] gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" />
-        <span>Loading future planning...</span>
-      </div>
-    );
+    return <LoadingState message="Loading future planning..." />;
   }
 
   if (workspace.dashboard.uploaded_files_count === 0) {

@@ -11,6 +11,7 @@ import { ApiClientError, apiClient } from '../api/client';
 import { ConfidenceBadge } from '../components/InsightCard';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { LoadingState } from '../components/LoadingState';
 import { useYearly } from '../context/YearlyContext';
 import type { ApiErrorPayload, ChatMessage } from '../types';
 
@@ -30,12 +31,7 @@ export function ChatPage() {
   const [chatError, setChatError] = useState<ApiErrorPayload | null>(null);
 
   if (loading || !workspace) {
-    return (
-      <div className="flex items-center justify-center py-24 text-sm text-[#64748B] gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" />
-        <span>Loading AI analyst chat...</span>
-      </div>
-    );
+    return <LoadingState message="Loading AI analyst chat..." />;
   }
 
   if (workspace.dashboard.uploaded_files_count === 0) {
@@ -264,8 +260,8 @@ export function ChatPage() {
             ))}
 
             {sending && (
-              <div className="flex items-center gap-2 text-xs text-[#64748B]">
-                <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" />
+              <div role="status" aria-live="polite" className="flex items-center gap-2 text-xs text-[#475569]">
+                <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" aria-hidden="true" />
                 <span>Analyzing records and verifying citations...</span>
               </div>
             )}

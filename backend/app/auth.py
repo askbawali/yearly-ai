@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import base64
+from collections import defaultdict
 import hashlib
 import hmac
 import json
+import threading
 import time
 from typing import Optional
 
@@ -17,6 +19,33 @@ from app.config import settings
 
 bearer_scheme = HTTPBearer(auto_error=False)
 TOKEN_TTL_SECONDS = 60 * 60 * 24  # 24 hours
+_LOGIN_WINDOW_SECONDS = 60
+_MAX_FAILED_LOGINS = 15
+_failed_login_attempts: dict[str, list[float]] = defaultdict(list)
+_rate_lock = threading.Lock()
+
+
+def check_login_rate_limit(client_ip: str) -> None:
+    """Reject excessive failed login attempts within a 60s sliding window."""
+    now = time.time()
+    with _rate_lock:
+        recent = [ts for ts in _failed_login_attempts[client_ip] if now - ts < _LOGIN_WINDOW_SECONDS]
+        _failed_login_attempts[client_ip] = recent
+        if len(recent) >= _MAX_FAILED_LOGINS:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed login attempts. Please wait 60 seconds and try again.",
+            )
+
+
+def record_failed_login(client_ip: str) -> None:
+    with _rate_lock:
+        _failed_login_attempts[client_ip].append(time.time())
+
+
+def clear_login_failures(client_ip: str) -> None:
+    with _rate_lock:
+        _failed_login_attempts.pop(client_ip, None)
 
 
 class LoginRequest(BaseModel):

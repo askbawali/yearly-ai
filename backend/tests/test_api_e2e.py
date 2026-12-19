@@ -36,14 +36,19 @@ def _auth_headers(client: TestClient) -> dict[str, str]:
 
 
 def test_auth_protection_and_login():
+    from app.auth import clear_login_failures
+
+    clear_login_failures("testclient")
     client = TestClient(app)
 
     # Unauthenticated access is rejected
     assert client.get("/api/workspace").status_code == 401
 
-    # Wrong password rejected
+    # Wrong password rejected & security headers present
     bad = client.post("/api/auth/login", json={"username": "admin", "password": "wrong"})
     assert bad.status_code == 401
+    assert bad.headers.get("X-Content-Type-Options") == "nosniff"
+    assert bad.headers.get("X-Frame-Options") == "DENY"
 
     # Valid admin/admin login works
     headers = _auth_headers(client)

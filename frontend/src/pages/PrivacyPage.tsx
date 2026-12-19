@@ -89,11 +89,11 @@ export function PrivacyPage() {
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold text-[#111827]">{f.file_name}</span>
                       {f.is_private ? (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-[#F59E0B] border border-amber-200">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-[#92400E] border border-amber-200">
                           Private (Excluded)
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-green-50 text-[#16A34A] border border-green-200">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-green-50 text-[#15803D] border border-green-200">
                           Included
                         </span>
                       )}

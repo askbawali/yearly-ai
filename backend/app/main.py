@@ -12,7 +12,10 @@ from app.auth import (
     LoginRequest,
     LoginResponse,
     authenticate_user,
+    check_login_rate_limit,
+    clear_login_failures,
     create_access_token,
+    record_failed_login,
     require_auth,
 )
 from app.config import settings
@@ -54,6 +57,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    return response
 
 
 @app.exception_handler(FileValidationError)
@@ -121,12 +134,16 @@ def health_check():
 
 
 @app.post("/api/auth/login", response_model=LoginResponse)
-def login(body: LoginRequest):
+def login(body: LoginRequest, request: Request):
+    client_ip = request.client.host if request.client else "unknown"
+    check_login_rate_limit(client_ip)
     if not authenticate_user(body.username, body.password):
+        record_failed_login(client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password. Use demo credentials: admin / admin.",
         )
+    clear_login_failures(client_ip)
     token = create_access_token(body.username.strip())
     return LoginResponse(access_token=token, username=body.username.strip())
 
@@ -176,7 +193,24 @@ async def upload_file(
     is_private: bool = Form(default=False),
     _user: str = Depends(require_auth),
 ):
-    raw_bytes = await file.read()
+    # Stream in chunks so oversized files fail immediately without buffering excessively in RAM
+    max_bytes = settings.max_file_size_bytes
+    chunks: list[bytes] = []
+    total_size = 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        total_size += len(chunk)
+        if total_size > max_bytes:
+            max_mb = max_bytes / (1024 * 1024)
+            raise FileValidationError(
+                "FILE_TOO_LARGE",
+                f"File '{file.filename or 'upload'}' exceeds the {max_mb:.0f} MB upload limit.",
+            )
+        chunks.append(chunk)
+
+    raw_bytes = b"".join(chunks)
     meta, records = process_uploaded_file(
         file_name=file.filename or "",
         raw_bytes=raw_bytes,

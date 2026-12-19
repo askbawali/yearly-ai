@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -7,14 +6,12 @@ import {
   CheckCircle2,
   Compass,
   FileText,
-  KeyRound,
-  Loader2,
   Lock,
   LogOut,
   MessageSquare,
   Sparkles,
 } from 'lucide-react';
-import { ErrorBanner } from '../components/ErrorBanner';
+import { LoginForm } from '../components/LoginForm';
 import { useYearly } from '../context/YearlyContext';
 
 const FEATURES = [
@@ -58,9 +55,7 @@ const FEATURES = [
 
 export function LandingPage() {
   const navigate = useNavigate();
-  const { authUser, login, logout, loadSampleData, busyAction, error, clearError } = useYearly();
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const { authUser, logout, loadSampleData, busyAction } = useYearly();
 
   const handleExploreDemo = async () => {
     if (!authUser) {
@@ -69,20 +64,6 @@ export function LandingPage() {
     }
     await loadSampleData();
     navigate('/dashboard');
-  };
-
-  const handleInlineLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const ok = await login(username, password);
-    if (ok) {
-      navigate('/dashboard');
-    }
-  };
-
-  const fillDemoCredentials = () => {
-    clearError();
-    setUsername('admin');
-    setPassword('admin');
   };
 
   return (
@@ -204,89 +185,12 @@ export function LandingPage() {
                   </div>
                 </div>
               ) : (
-                <>
-                  <div className="space-y-1">
-                    <h2 className="text-lg font-bold text-[#111827]">Workspace Sign In</h2>
-                    <p className="text-xs text-[#64748B]">
-                      Sign in to upload files, run Gemini analysis, and export reports.
-                    </p>
-                  </div>
-
-                  {error && <ErrorBanner error={error} onDismiss={clearError} />}
-
-                  <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB]">
-                        <KeyRound className="w-3.5 h-3.5" />
-                        Evaluator Credentials
-                      </span>
-                      <button
-                        type="button"
-                        onClick={fillDemoCredentials}
-                        className="text-xs font-semibold text-[#2563EB] hover:underline"
-                      >
-                        Fill automatically
-                      </button>
-                    </div>
-                    <div className="text-xs text-[#334155] flex items-center gap-4">
-                      <span>
-                        ID: <code className="font-mono font-semibold text-[#111827]">admin</code>
-                      </span>
-                      <span>
-                        Password:{' '}
-                        <code className="font-mono font-semibold text-[#111827]">admin</code>
-                      </span>
-                    </div>
-                  </div>
-
-                  <form onSubmit={handleInlineLogin} className="space-y-3">
-                    <div>
-                      <label htmlFor="hero-user" className="block text-xs font-semibold text-[#111827] mb-1">
-                        User ID
-                      </label>
-                      <input
-                        id="hero-user"
-                        type="text"
-                        required
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        placeholder="admin"
-                        className="w-full px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="hero-pass" className="block text-xs font-semibold text-[#111827] mb-1">
-                        Password
-                      </label>
-                      <input
-                        id="hero-pass"
-                        type="password"
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="admin"
-                        className="w-full px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={busyAction === 'login'}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#2563EB] text-white text-sm font-semibold hover:bg-blue-700 transition-colors disabled:opacity-60"
-                    >
-                      {busyAction === 'login' ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Signing in...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Lock className="w-4 h-4" />
-                          <span>Sign In to YEARLY</span>
-                        </>
-                      )}
-                    </button>
-                  </form>
-                </>
+                <LoginForm
+                  idPrefix="hero"
+                  onSuccess={() => {
+                    navigate('/dashboard');
+                  }}
+                />
               )}
             </div>
           </div>

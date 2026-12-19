@@ -733,9 +733,20 @@ def compute_dashboard_metrics(
     else:
         df = pd.DataFrame()
 
+    # Single-pass grouping by month avoids scanning records 12 times
+    from collections import defaultdict
+
+    records_by_month: dict[int, list[RecordItem]] = defaultdict(list)
+    undated_count = 0
+    for rec in non_private_records:
+        if rec.month is not None and 1 <= rec.month <= 12:
+            records_by_month[rec.month].append(rec)
+        elif rec.month is None:
+            undated_count += 1
+
     for m in range(1, 13):
         m_name = calendar.month_name[m]
-        m_records = [r for r in non_private_records if r.month == m]
+        m_records = records_by_month.get(m, [])
 
         if not m_records:
             # Missing data is strictly represented as has_data=False and record_count=None (not 0)
@@ -792,8 +803,6 @@ def compute_dashboard_metrics(
         total_activities = sum(
             m.record_count for m in monthly_metrics if m.has_data and m.record_count is not None
         )
-        # Also include undated non-private records in total count if any
-        undated_count = sum(1 for r in non_private_records if r.month is None)
         total_activities += undated_count
 
     limitations_count = sum(len(f.parsing_limitations) for f in active_files)

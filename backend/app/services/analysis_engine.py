@@ -137,7 +137,7 @@ def _build_evidence_context(
     }
 
     return (
-        json.dumps(context_obj, indent=2),
+        json.dumps(context_obj, separators=(",", ":")),
         overview,
         filtered.excluded_private_files_count,
         filtered.excluded_private_records_count,
