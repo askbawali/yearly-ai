@@ -105,3 +105,14 @@ def test_sample_dataset_loads_all_12_months():
     assert overview.months_with_data == list(range(1, 13))
     assert overview.private_records_count >= 2
     assert overview.parsing_limitations_count >= 1
+    # Verify vectorized numeric totals & averages are computed accurately
+    assert overview.measurable_totals["deep_work_hours"] == 727.0
+    aug = overview.monthly_metrics[7]
+    assert aug.month == 8
+    assert aug.numeric_totals["deep_work_hours"] == 38.0
+
+
+def test_sanitizes_path_traversal_filename():
+    meta, records = process_uploaded_file("../../secrets/my_log.csv", b"date,activity\n2026-01-01,Run\n")
+    assert meta.file_name == "my_log.csv"
+    assert records[0].source_file_name == "my_log.csv"

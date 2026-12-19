@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+from collections import Counter, defaultdict
 import io
 import json
 import re
@@ -639,15 +640,16 @@ def process_uploaded_file(
     file_id: Optional[str] = None,
 ) -> tuple[UploadedFileMeta, list[RecordItem]]:
     """Validate, parse with Pandas/structured parser, and return file metadata + traced records."""
-    file_type, text = validate_and_decode_file(file_name, raw_bytes)
+    safe_name = Path(file_name).name
+    file_type, text = validate_and_decode_file(safe_name, raw_bytes)
     fid = file_id or f"file_{uuid.uuid4().hex[:10]}"
 
     if file_type == "csv":
-        records, limitations, columns, preview_rows = _parse_csv(text, fid, file_name, is_sample, is_private)
+        records, limitations, columns, preview_rows = _parse_csv(text, fid, safe_name, is_sample, is_private)
     elif file_type == "json":
-        records, limitations, columns, preview_rows = _parse_json(text, fid, file_name, is_sample, is_private)
+        records, limitations, columns, preview_rows = _parse_json(text, fid, safe_name, is_sample, is_private)
     else:
-        records, limitations, columns, preview_rows = _parse_text_or_markdown(text, fid, file_name, is_sample, is_private)
+        records, limitations, columns, preview_rows = _parse_text_or_markdown(text, fid, safe_name, is_sample, is_private)
 
     months_covered = sorted({r.month for r in records if r.month is not None})
     years_covered = sorted({r.year for r in records if r.year is not None})
@@ -658,7 +660,7 @@ def process_uploaded_file(
 
     meta = UploadedFileMeta(
         file_id=fid,
-        file_name=file_name,
+        file_name=safe_name,
         file_type=file_type,  # type: ignore[arg-type]
         size_bytes=len(raw_bytes),
         uploaded_at=_now_iso(),
@@ -701,40 +703,38 @@ def compute_dashboard_metrics(
     if selected_year not in available_years and available_years:
         pass
 
-    # Build Pandas DataFrame of non-private records for exact aggregation
     monthly_metrics: list[MonthlyMetricsSummary] = []
     months_with_data: list[int] = []
-    category_breakdown: dict[str, int] = {}
+    category_breakdown: dict[str, int] = dict(Counter(r.category for r in non_private_records))
     measurable_totals: dict[str, float] = {}
+    monthly_num_totals: dict[int, dict[str, float]] = defaultdict(dict)
+    monthly_num_avgs: dict[int, dict[str, float]] = defaultdict(dict)
 
-    if non_private_records:
-        df = pd.DataFrame(
-            [
-                {
-                    "record_id": r.record_id,
-                    "month": r.month,
-                    "category": r.category,
-                    "parse_status": r.parse_status,
-                }
-                for r in non_private_records
-            ]
-        )
-        cat_counts = df["category"].value_counts().to_dict()
-        category_breakdown = {str(k): int(v) for k, v in cat_counts.items()}
+    # Single vectorized Pandas aggregation across all non-private numeric metrics
+    metric_rows = [{**r.metrics, "_month": r.month} for r in non_private_records if r.metrics]
+    if metric_rows:
+        mdf = pd.DataFrame(metric_rows)
+        metric_cols = [c for c in mdf.columns if c != "_month"]
+        if metric_cols:
+            overall_sums = mdf[metric_cols].sum(numeric_only=True)
+            for col, val in overall_sums.items():
+                if pd.notna(val):
+                    measurable_totals[str(col)] = round(float(val), 2)
 
-        # Aggregate numeric metrics across non-private records
-        metric_rows = [r.metrics for r in non_private_records if r.metrics]
-        if metric_rows:
-            mdf = pd.DataFrame(metric_rows)
-            for col in mdf.columns:
-                col_sum = mdf[col].dropna().sum()
-                if pd.notna(col_sum):
-                    measurable_totals[str(col)] = round(float(col_sum), 2)
-    else:
-        df = pd.DataFrame()
-
-    # Single-pass grouping by month avoids scanning records 12 times
-    from collections import defaultdict
+            dated_mdf = mdf.dropna(subset=["_month"])
+            if not dated_mdf.empty:
+                grouped = dated_mdf.groupby("_month")[metric_cols]
+                sums_df = grouped.sum(numeric_only=True)
+                means_df = grouped.mean(numeric_only=True)
+                for month_key, row in sums_df.iterrows():
+                    m_int = int(month_key)
+                    for col in metric_cols:
+                        s_val = row.get(col)
+                        a_val = means_df.loc[month_key, col] if col in means_df.columns else None
+                        if pd.notna(s_val):
+                            monthly_num_totals[m_int][str(col)] = round(float(s_val), 2)
+                        if a_val is not None and pd.notna(a_val):
+                            monthly_num_avgs[m_int][str(col)] = round(float(a_val), 2)
 
     records_by_month: dict[int, list[RecordItem]] = defaultdict(list)
     undated_count = 0
@@ -761,20 +761,9 @@ def compute_dashboard_metrics(
             continue
 
         months_with_data.append(m)
-        m_df = pd.DataFrame([{"category": r.category, "parse_status": r.parse_status} for r in m_records])
-        m_cats = {str(k): int(v) for k, v in m_df["category"].value_counts().to_dict().items()}
-
-        # Check if records explicitly report an activity count metric vs discrete activity records
-        m_metric_rows = [r.metrics for r in m_records if r.metrics]
-        num_totals: dict[str, float] = {}
-        num_avgs: dict[str, float] = {}
-        if m_metric_rows:
-            m_mdf = pd.DataFrame(m_metric_rows)
-            for col in m_mdf.columns:
-                series = m_mdf[col].dropna()
-                if not series.empty:
-                    num_totals[str(col)] = round(float(series.sum()), 2)
-                    num_avgs[str(col)] = round(float(series.mean()), 2)
+        m_cats = dict(Counter(r.category for r in m_records))
+        num_totals = monthly_num_totals.get(m, {})
+        num_avgs = monthly_num_avgs.get(m, {})
 
         # If a monthly summary row explicitly sets activities_count = 0 and there is only 1 summary row
         explicit_zero = (

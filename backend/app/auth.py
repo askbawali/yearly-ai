@@ -1,4 +1,4 @@
-"""HMAC-signed bearer token authentication for YEARLY API routes."""
+"""HMAC-signed bearer token authentication and bounded rate limiting for YEARLY API routes."""
 
 from __future__ import annotations
 
@@ -21,16 +21,40 @@ bearer_scheme = HTTPBearer(auto_error=False)
 TOKEN_TTL_SECONDS = 60 * 60 * 24  # 24 hours
 _LOGIN_WINDOW_SECONDS = 60
 _MAX_FAILED_LOGINS = 15
+_MAX_TRACKED_IPS = 1000
 _failed_login_attempts: dict[str, list[float]] = defaultdict(list)
 _rate_lock = threading.Lock()
+
+
+def _prune_stale_entries(now: float) -> None:
+    """Evict expired IP buckets so the rate-limit table stays strictly bounded."""
+    stale_ips = [
+        ip
+        for ip, timestamps in _failed_login_attempts.items()
+        if not timestamps or (now - timestamps[-1]) >= _LOGIN_WINDOW_SECONDS
+    ]
+    for ip in stale_ips:
+        del _failed_login_attempts[ip]
+
+    # Hard cap in case of high-cardinality IP flood
+    if len(_failed_login_attempts) >= _MAX_TRACKED_IPS:
+        oldest_ip = min(
+            _failed_login_attempts,
+            key=lambda k: _failed_login_attempts[k][-1] if _failed_login_attempts[k] else 0.0,
+        )
+        del _failed_login_attempts[oldest_ip]
 
 
 def check_login_rate_limit(client_ip: str) -> None:
     """Reject excessive failed login attempts within a 60s sliding window."""
     now = time.time()
     with _rate_lock:
-        recent = [ts for ts in _failed_login_attempts[client_ip] if now - ts < _LOGIN_WINDOW_SECONDS]
-        _failed_login_attempts[client_ip] = recent
+        recent = [ts for ts in _failed_login_attempts.get(client_ip, []) if now - ts < _LOGIN_WINDOW_SECONDS]
+        if recent:
+            _failed_login_attempts[client_ip] = recent
+        else:
+            _failed_login_attempts.pop(client_ip, None)
+
         if len(recent) >= _MAX_FAILED_LOGINS:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -39,8 +63,11 @@ def check_login_rate_limit(client_ip: str) -> None:
 
 
 def record_failed_login(client_ip: str) -> None:
+    now = time.time()
     with _rate_lock:
-        _failed_login_attempts[client_ip].append(time.time())
+        if client_ip not in _failed_login_attempts:
+            _prune_stale_entries(now)
+        _failed_login_attempts[client_ip].append(now)
 
 
 def clear_login_failures(client_ip: str) -> None:

@@ -373,3 +373,86 @@ def test_gemini_503_falls_back_to_next_model(monkeypatch):
         assert res.status_code == 200
         assert res.json()["answer"] == "Recovered on fallback model."
         assert calls["count"] == 2
+
+
+def test_login_rate_limiting_and_reset():
+    from app.auth import clear_login_failures
+
+    clear_login_failures("testclient")
+    client = TestClient(app)
+
+    for _ in range(15):
+        res = client.post("/api/auth/login", json={"username": "admin", "password": "bad"})
+        assert res.status_code == 401
+
+    blocked = client.post("/api/auth/login", json={"username": "admin", "password": "admin"})
+    assert blocked.status_code == 429
+
+    clear_login_failures("testclient")
+    ok = client.post("/api/auth/login", json={"username": "admin", "password": "admin"})
+    assert ok.status_code == 200
+
+
+def test_upload_validation_and_404_error_paths(monkeypatch):
+    from app.config import settings
+
+    client = TestClient(app)
+    headers = _auth_headers(client)
+
+    # Unsupported format
+    r1 = client.post(
+        "/api/files/upload",
+        files={"file": ("doc.pdf", b"%PDF-1.4", "application/pdf")},
+        headers=headers,
+    )
+    assert r1.status_code == 400
+    assert r1.json()["code"] == "UNSUPPORTED_FORMAT"
+
+    # Invalid JSON syntax
+    r2 = client.post(
+        "/api/files/upload",
+        files={"file": ("bad.json", b"{not json", "application/json")},
+        headers=headers,
+    )
+    assert r2.status_code == 400
+    assert r2.json()["code"] == "JSON_PARSE_ERROR"
+
+    # Streaming chunk size guard rejects oversized file
+    monkeypatch.setattr(type(settings), "max_file_size_bytes", property(lambda self: 100))
+    r3 = client.post(
+        "/api/files/upload",
+        files={"file": ("big.txt", b"x" * 256, "text/plain")},
+        headers=headers,
+    )
+    assert r3.status_code == 400
+    assert r3.json()["code"] == "FILE_TOO_LARGE"
+
+    # 404 paths
+    assert client.delete("/api/files/missing_id", headers=headers).status_code == 404
+    assert client.patch("/api/privacy/files/missing_id", json={"is_private": True}, headers=headers).status_code == 404
+    assert client.patch("/api/privacy/records/missing_id", json={"is_private": True}, headers=headers).status_code == 404
+    assert (
+        client.patch(
+            "/api/planning/progress?year=2026",
+            json={"item_type": "goal", "item_id": "g1", "completed": True},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+
+
+def test_record_level_privacy_toggle_updates_counts():
+    client = TestClient(app)
+    headers = _auth_headers(client)
+
+    ws = client.post("/api/sample/load", headers=headers).json()
+    before_private = ws["dashboard"]["private_records_count"]
+    public_rec = next(r for r in ws["records"] if not r["is_private"])
+
+    updated = client.patch(
+        f"/api/privacy/records/{public_rec['record_id']}",
+        json={"is_private": True},
+        headers=headers,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["dashboard"]["private_records_count"] == before_private + 1

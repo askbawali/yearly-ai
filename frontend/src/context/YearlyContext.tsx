@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   ApiClientError,
   apiClient,
@@ -335,34 +335,62 @@ export function YearlyProvider({ children }: { children: React.ReactNode }) {
     [workspace, handleErr]
   );
 
+  const clearError = useCallback(() => setError(null), []);
+
+  const contextValue = useMemo(
+    () => ({
+      authUser,
+      authChecked,
+      workspace,
+      loading,
+      busyAction,
+      error,
+      chatMessages,
+      setChatMessages,
+      clearError,
+      login,
+      logout,
+      refreshWorkspace,
+      selectYear,
+      loadSampleData,
+      clearWorkspace,
+      deleteFile,
+      toggleFilePrivacy,
+      toggleRecordPrivacy,
+      runAnalysis,
+      generatePlan,
+      togglePlanProgress,
+      generateReport,
+      applyWorkspace,
+    }),
+    [
+      authUser,
+      authChecked,
+      workspace,
+      loading,
+      busyAction,
+      error,
+      chatMessages,
+      clearError,
+      login,
+      logout,
+      refreshWorkspace,
+      selectYear,
+      loadSampleData,
+      clearWorkspace,
+      deleteFile,
+      toggleFilePrivacy,
+      toggleRecordPrivacy,
+      runAnalysis,
+      generatePlan,
+      togglePlanProgress,
+      generateReport,
+      applyWorkspace,
+    ]
+  );
+
   return (
-    <YearlyContext.Provider
-      value={{
-        authUser,
-        authChecked,
-        workspace,
-        loading,
-        busyAction,
-        error,
-        chatMessages,
-        setChatMessages,
-        clearError: () => setError(null),
-        login,
-        logout,
-        refreshWorkspace,
-        selectYear,
-        loadSampleData,
-        clearWorkspace,
-        deleteFile,
-        toggleFilePrivacy,
-        toggleRecordPrivacy,
-        runAnalysis,
-        generatePlan,
-        togglePlanProgress,
-        generateReport,
-        applyWorkspace,
-      }}
-    >
+    <YearlyContext.Provider value={contextValue}>
       {children}
     </YearlyContext.Provider>
   );

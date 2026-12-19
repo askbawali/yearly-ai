@@ -4,10 +4,11 @@ import { Layout } from './components/Layout';
 import { LoadingState } from './components/LoadingState';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { YearlyProvider } from './context/YearlyContext';
+import { DashboardPage } from './pages/DashboardPage';
+import { LandingPage } from './pages/LandingPage';
+import { LoginPage } from './pages/LoginPage';
 
-const LandingPage = lazy(() => import('./pages/LandingPage').then((m) => ({ default: m.LandingPage })));
-const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
-const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+// Lazy-load secondary & chart-heavy routes so initial landing/dashboard paint stays fast
 const UploadPage = lazy(() => import('./pages/UploadPage').then((m) => ({ default: m.UploadPage })));
 const YearAnalysisPage = lazy(() => import('./pages/YearAnalysisPage').then((m) => ({ default: m.YearAnalysisPage })));
 const MonthlyInsightsPage = lazy(() => import('./pages/MonthlyInsightsPage').then((m) => ({ default: m.MonthlyInsightsPage })));

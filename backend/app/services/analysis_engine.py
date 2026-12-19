@@ -228,7 +228,7 @@ def run_full_year_analysis(
         files, records, year, is_sample_mode
     )
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         f_summary = pool.submit(generate_year_summary, context_json, year)
         f_achievements = pool.submit(identify_achievements, context_json, year)
         f_monthly = pool.submit(analyze_monthly_patterns, context_json, year)

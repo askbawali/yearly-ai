@@ -52,10 +52,10 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_origin_regex=r"^https://yearlyaiv2(-[a-z0-9-]+)?\.vercel\.app$",
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
@@ -193,24 +193,22 @@ async def upload_file(
     is_private: bool = Form(default=False),
     _user: str = Depends(require_auth),
 ):
-    # Stream in chunks so oversized files fail immediately without buffering excessively in RAM
+    # Stream into a single bytearray so oversized files abort immediately without double-copying
     max_bytes = settings.max_file_size_bytes
-    chunks: list[bytes] = []
-    total_size = 0
+    buffer = bytearray()
     while True:
         chunk = await file.read(1024 * 1024)
         if not chunk:
             break
-        total_size += len(chunk)
-        if total_size > max_bytes:
+        if len(buffer) + len(chunk) > max_bytes:
             max_mb = max_bytes / (1024 * 1024)
             raise FileValidationError(
                 "FILE_TOO_LARGE",
                 f"File '{file.filename or 'upload'}' exceeds the {max_mb:.0f} MB upload limit.",
             )
-        chunks.append(chunk)
+        buffer.extend(chunk)
 
-    raw_bytes = b"".join(chunks)
+    raw_bytes = bytes(buffer)
     meta, records = process_uploaded_file(
         file_name=file.filename or "",
         raw_bytes=raw_bytes,
